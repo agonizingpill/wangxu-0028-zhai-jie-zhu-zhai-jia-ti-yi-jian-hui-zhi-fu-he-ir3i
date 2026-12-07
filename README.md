@@ -32,6 +32,12 @@ curl -fsS http://localhost:18607/health
 
 参照相邻旧楼栋的住宅回执数，用连续性校正比例估计全局均值，借二项采样方差校正后的组间方差学习 Beta 先验强度。楼层带以历史分组均值向全局均值部分收缩。当前已确认与未确认数更新 Alpha/Beta；固定种子抽样近似 90% 可信区间。估算记录绑定账目修订及历史摘要。冻结只依据真实有效回执与配置门槛，输出刊发编号和总数。用途、意见类型和楼层分组分别定义于 `roster.py`、`receipts.py`、`counting.py` 和对应迁移。
 
+## 议事厅档位预约
+
+议事厅每天有早、晚两档。旧楼巡查只回答“截至当天有没有达过标”，两次巡查之间的具体达标日不可知：首次达标落在两次巡查之间记为区间删失 `(L,R]`，末次巡查仍未达标记为右删失（右删失楼同样计入样本）。`hall_stats.py` 用 Turnbull 自一致性（NPMLE）估计达标天数分布，质量放在各巡查日，右删失尾部归集到末次巡查之后的 sentinel 点。对每个候选档位给出达标概率：早档第 d 天按 `P(T≤d-1)`、晚档第 d 天按 `P(T≤d)`。期望等待按“空订罚 10 天 + 订晚按达标后实等天数”计算，扫描两档取期望等待最少者（同等待取更早、同日取早档）。
+
+晚到的巡查记录按巡查日补回原楼（状态必须单调，同日不可重复），任一补录都会把未订建议置为 `superseded`，需重算后才能订场；已订单据不可变，日期与当时把握照原单查，重算不影响原单。每栋新楼一登一订。流程接口：`POST /patrol-buildings`、`POST /patrol-buildings/{id}/inspections`、`PUT /canvasses/{code}/hall-target`（开访日）、`POST /canvasses/{code}/hall-recommendations`（重算，返回两档概率与选档）、`POST /canvasses/{code}/hall-bookings`、`GET /canvasses/{code}/hall-booking`。
+
 ## 目录结构
 
 ```text
@@ -49,6 +55,8 @@ curl -fsS http://localhost:18607/health
 │   │   ├── proxies.py        处理住户委托授权和替换
 │   │   ├── counting.py       汇总符合资格且有效的回执
 │   │   ├── beta_binomial.py  估计各组的历史回复概率
+│   │   ├── hall_stats.py     区间删失 Turnbull 估计与早/晚档期望等待
+│   │   ├── hall.py           旧楼巡查证据、议事厅建议与档位预订
 │   │   ├── statements.py     冻结匿名版走访结果
 │   │   ├── tasks.py          为 worker 注册本项目的异步任务
 │   │   └── seed.py           准备业务演示数据
